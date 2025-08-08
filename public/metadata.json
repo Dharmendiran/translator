@@ -1,0 +1,9 @@
+{
+  "name": "AI Translator",
+  "description": "A modern, AI-powered language translator that allows users to translate text, voice, and images between various languages.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "prompt": ""
+}
