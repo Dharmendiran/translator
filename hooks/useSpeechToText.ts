@@ -1,157 +1,81 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-
-// These type definitions are for the Web Speech API, which is not yet a standard
-// and may not be included in default TypeScript DOM library files.
-interface SpeechRecognitionEvent extends Event {
-    readonly resultIndex: number;
-    readonly results: SpeechRecognitionResultList;
-}
-
-interface SpeechRecognitionResultList {
-    readonly length: number;
-    item(index: number): SpeechRecognitionResult;
-    [index: number]: SpeechRecognitionResult;
-}
-
-interface SpeechRecognitionResult {
-    readonly isFinal: boolean;
-    readonly length: number;
-    item(index: number): SpeechRecognitionAlternative;
-    [index: number]: SpeechRecognitionAlternative;
-}
-
-interface SpeechRecognitionAlternative {
-    readonly transcript: string;
-    readonly confidence: number;
-}
-
-interface SpeechRecognitionErrorEvent extends Event {
-    readonly error: string;
-    readonly message: string;
-}
-
-interface SpeechRecognitionStatic {
-    new(): SpeechRecognition;
-}
-
-interface SpeechRecognition extends EventTarget {
-    continuous: boolean;
-    interimResults: boolean;
-    lang: string;
-    start(): void;
-    stop(): void;
-    abort(): void;
-    onresult: ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => any) | null;
-    onerror: ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => any) | null;
-    onend: ((this: SpeechRecognition, ev: Event) => any) | null;
-}
-
-declare global {
-    interface Window {
-        SpeechRecognition: SpeechRecognitionStatic;
-        webkitSpeechRecognition: SpeechRecognitionStatic;
-    }
-}
-
-// Polyfill for browsers that might name it differently
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+import { useState, useRef, useCallback } from 'react';
 
 interface UseSpeechToTextOptions {
-    onTranscript: (text: string) => void;
+  onRecordingComplete: (blob: Blob) => void;
 }
 
-export const useSpeechToText = ({ onTranscript }: UseSpeechToTextOptions) => {
-    const [isListening, setIsListening] = useState(false);
-    const [transcript, setTranscript] = useState('');
-    const [error, setError] = useState<string | null>(null);
-    const recognitionRef = useRef<SpeechRecognition | null>(null);
-    const finalTranscriptRef = useRef<string>('');
+export const useSpeechToText = ({ onRecordingComplete }: UseSpeechToTextOptions) => {
+  const [isListening, setIsListening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
-    useEffect(() => {
-        if (!SpeechRecognition) {
-            console.warn("Speech Recognition API is not supported in this browser.");
-            return;
-        }
+  const stopListening = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+      mediaRecorderRef.current.stop();
+    }
+  }, []);
 
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-
-        recognition.onresult = (event: SpeechRecognitionEvent) => {
-            let interimTranscript = '';
-            let newlyFinalized = '';
-
-            for (let i = event.resultIndex; i < event.results.length; ++i) {
-                const transcriptPiece = event.results[i][0].transcript;
-                if (event.results[i].isFinal) {
-                    newlyFinalized += transcriptPiece;
-                } else {
-                    interimTranscript += transcriptPiece;
-                }
-            }
-
-            if (newlyFinalized) {
-                finalTranscriptRef.current += newlyFinalized;
-                onTranscript(newlyFinalized.trim());
-            }
-            
-            setTranscript(finalTranscriptRef.current + interimTranscript);
-        };
-
-        recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-            console.error('Speech recognition error:', event.error);
-            setError(event.error);
-            setIsListening(false);
-        };
-
-        recognition.onend = () => {
-            setIsListening(false);
-        };
-
-        recognitionRef.current = recognition;
-        
-        return () => {
-          if (recognitionRef.current) {
-            recognitionRef.current.abort();
-          }
-        }
-
-    }, [onTranscript]);
+  const startListening = useCallback(async () => {
+    setError(null);
+    if (isListening) {
+      stopListening();
+      return;
+    }
     
-    const startListening = useCallback((lang?: string) => {
-        if (recognitionRef.current && !isListening) {
-            finalTranscriptRef.current = '';
-            setTranscript('');
-            setError(null);
-            
-            if (lang && lang !== 'auto') {
-                recognitionRef.current.lang = lang;
-            } else {
-                recognitionRef.current.lang = ''; // Use browser default for 'auto' or undefined
-            }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setError("Media Devices API not supported in this browser.");
+        return;
+    }
+    
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
 
-            try {
-              recognitionRef.current.start();
-              setIsListening(true);
-            } catch (err) {
-              console.error("Error starting speech recognition:", err);
-              setError('start-failed');
-            }
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
         }
-    }, [isListening]);
+      };
 
-    const stopListening = useCallback(() => {
-        if (recognitionRef.current && isListening) {
-            recognitionRef.current.stop();
+      recorder.onstop = () => {
+        const mimeType = recorder.mimeType || 'audio/webm';
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        if (audioBlob.size > 0) {
+            onRecordingComplete(audioBlob);
+        } else {
+            setError("Recording was empty. Please try again.");
         }
-    }, [isListening]);
+        stream.getTracks().forEach(track => track.stop());
+        setIsListening(false);
+      };
 
-    return {
-        isListening,
-        transcript,
-        startListening,
-        stopListening,
-        error,
-        hasRecognitionSupport: !!SpeechRecognition,
-    };
+      recorder.onerror = (event) => {
+        console.error('MediaRecorder error:', event);
+        setError('An error occurred during recording.');
+        setIsListening(false);
+        stream.getTracks().forEach(track => track.stop());
+      };
+      
+      recorder.start();
+      setIsListening(true);
+    } catch (err) {
+      console.error("Could not start recording", err);
+      if (err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+          setError("Microphone access denied.");
+      } else {
+          setError("Could not access microphone.");
+      }
+    }
+  }, [isListening, onRecordingComplete, stopListening]);
+
+  return {
+    isListening,
+    startListening,
+    stopListening,
+    error,
+    hasRecognitionSupport: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+  };
 };

@@ -21,8 +21,8 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ id, label, enabled, onChang
         aria-checked={enabled}
         onClick={() => onChange(!enabled)}
         className={`${
-          enabled ? 'bg-pink-600' : 'bg-slate-300 dark:bg-slate-700'
-        } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900`}
+          enabled ? 'bg-primary-600' : 'bg-slate-300 dark:bg-slate-600'
+        } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950`}
       >
         <span
           aria-hidden="true"

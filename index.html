@@ -12,6 +12,8 @@
       } else {
         document.documentElement.classList.remove('dark')
       }
+      const themeClass = localStorage.getItem('translatorTheme') || 'theme-fuchsia';
+      document.documentElement.classList.add(themeClass);
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -23,38 +25,84 @@
             fontFamily: {
               sans: ['Inter', 'sans-serif'],
             },
+            colors: {
+              primary: {
+                DEFAULT: 'hsl(var(--primary))',
+                50: 'hsl(var(--primary-50))',
+                100: 'hsl(var(--primary-100))',
+                200: 'hsl(var(--primary-200))',
+                300: 'hsl(var(--primary-300))',
+                400: 'hsl(var(--primary-400))',
+                500: 'hsl(var(--primary-500))',
+                600: 'hsl(var(--primary-600))',
+                700: 'hsl(var(--primary-700))',
+                800: 'hsl(var(--primary-800))',
+                900: 'hsl(var(--primary-900))',
+                950: 'hsl(var(--primary-950))'
+              },
+              slate: {
+                850: '#171e2e'
+              }
+            },
+            animation: {
+              'pulse-heart': 'pulse-heart 0.8s ease-in-out',
+            },
+            keyframes: {
+              'pulse-heart': {
+                '0%, 100%': { transform: 'scale(1)' },
+                '50%': { transform: 'scale(1.25)' },
+              }
+            }
           }
         }
       }
     </script>
+    <!-- Vanta.js dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.cells.min.js"></script>
     <style>
-      body {
-        font-family: 'Inter', sans-serif;
+      /* Fallback background for when Vanta.js is disabled or fails */
+      .static-bg-light {
+        background: linear-gradient(135deg, hsl(var(--primary-50)) 0%, hsl(var(--primary-100)) 100%);
+      }
+      .static-bg-dark {
+        background: linear-gradient(135deg, hsl(var(--primary-700)) 0%, hsl(var(--primary-950)) 100%);
+      }
+
+      /* Vanta background container */
+      #vanta-bg {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
       }
       /* Custom scrollbar styles */
       :root {
-        --scrollbar-track-light: #f1f5f9; /* slate-100 */
-        --scrollbar-thumb-light: #f472b6; /* pink-400 */
-        --scrollbar-thumb-hover-light: #ec4899; /* pink-500 */
+        --scrollbar-track-light: #fae8ff; /* primary-100 */
+        --scrollbar-thumb-light: #f0abfc; /* primary-300 */
+        --scrollbar-thumb-hover-light: #e879f9; /* primary-400 */
         
-        --scrollbar-track-dark: #0f172a; /* slate-900 */
-        --scrollbar-thumb-dark: #334155; /* slate-700 */
-        --scrollbar-thumb-hover-dark: #475569; /* slate-600 */
+        --scrollbar-track-dark: #1e293b; /* slate-800 */
+        --scrollbar-thumb-dark: #475569; /* slate-600 */
+        --scrollbar-thumb-hover-dark: #64748b; /* slate-500 */
       }
       
       ::-webkit-scrollbar {
         width: 8px;
+        height: 8px;
       }
       
       ::-webkit-scrollbar-track {
-        background: var(--scrollbar-track-light);
+        background: hsl(var(--primary-100));
       }
       ::-webkit-scrollbar-thumb {
-        background: var(--scrollbar-thumb-light);
+        background: hsl(var(--primary-300));
         border-radius: 4px;
       }
       ::-webkit-scrollbar-thumb:hover {
-        background: var(--scrollbar-thumb-hover-light);
+        background: hsl(var(--primary-400));
       }
       
       .dark ::-webkit-scrollbar-track {
@@ -65,6 +113,120 @@
       }
       .dark ::-webkit-scrollbar-thumb:hover {
         background: var(--scrollbar-thumb-hover-dark);
+      }
+
+      /* Theme Color Definitions */
+      .theme-fuchsia {
+        --primary: 289 84% 60%;
+        --primary-50: 300 100% 99%;
+        --primary-100: 300 100% 98%;
+        --primary-200: 296 95% 94%;
+        --primary-300: 292 94% 89%;
+        --primary-400: 288 92% 82%;
+        --primary-500: 289 84% 60%;
+        --primary-600: 293 72% 49%;
+        --primary-700: 295 72% 40%;
+        --primary-800: 296 69% 33%;
+        --primary-900: 296 66% 28%;
+        --primary-950: 295 53% 20%;
+      }
+      .theme-sky {
+        --primary: 203 90% 54%;
+        --primary-50: 204 100% 97%;
+        --primary-100: 204 100% 94%;
+        --primary-200: 204 96% 86%;
+        --primary-300: 204 93% 75%;
+        --primary-400: 203 90% 64%;
+        --primary-500: 203 90% 54%;
+        --primary-600: 202 96% 45%;
+        --primary-700: 203 98% 39%;
+        --primary-800: 203 90% 32%;
+        --primary-900: 204 84% 27%;
+        --primary-950: 204 77% 22%;
+      }
+      .theme-emerald {
+        --primary: 158 64% 52%;
+        --primary-50: 156 81% 95%;
+        --primary-100: 157 88% 90%;
+        --primary-200: 157 78% 80%;
+        --primary-300: 157 71% 65%;
+        --primary-400: 158 64% 52%;
+        --primary-500: 158 79% 41%;
+        --primary-600: 158 87% 33%;
+        --primary-700: 159 89% 28%;
+        --primary-800: 160 84% 24%;
+        --primary-900: 161 77% 20%;
+        --primary-950: 160 95% 12%;
+      }
+      .theme-orange {
+        --primary: 24 95% 53%;
+        --primary-50: 31 100% 96%;
+        --primary-100: 30 100% 92%;
+        --primary-200: 28 97% 84%;
+        --primary-300: 27 95% 73%;
+        --primary-400: 26 95% 62%;
+        --primary-500: 24 95% 53%;
+        --primary-600: 20 93% 46%;
+        --primary-700: 16 93% 40%;
+        --primary-800: 15 85% 33%;
+        --primary-900: 16 78% 28%;
+        --primary-950: 15 69% 23%;
+      }
+      .theme-rose {
+        --primary: 350 89% 60%;
+        --primary-50: 355 100% 97%;
+        --primary-100: 355 100% 94%;
+        --primary-200: 353 97% 89%;
+        --primary-300: 352 94% 82%;
+        --primary-400: 351 95% 74%;
+        --primary-500: 350 89% 60%;
+        --primary-600: 349 83% 52%;
+        --primary-700: 349 78% 44%;
+        --primary-800: 349 71% 36%;
+        --primary-900: 349 68% 30%;
+        --primary-950: 350 87% 16%;
+      }
+      .theme-violet {
+        --primary: 262 90% 66%;
+        --primary-50: 261 100% 97%;
+        --primary-100: 260 100% 94%;
+        --primary-200: 259 97% 89%;
+        --primary-300: 258 94% 83%;
+        --primary-400: 257 92% 76%;
+        --primary-500: 262 90% 66%;
+        --primary-600: 262 82% 58%;
+        --primary-700: 262 76% 51%;
+        --primary-800: 262 67% 43%;
+        --primary-900: 262 60% 37%;
+        --primary-950: 262 68% 28%;
+      }
+      .theme-teal {
+        --primary: 174 79% 40%;
+        --primary-50: 173 80% 95%;
+        --primary-100: 174 85% 92%;
+        --primary-200: 174 76% 84%;
+        --primary-300: 174 73% 71%;
+        --primary-400: 174 65% 56%;
+        --primary-500: 174 79% 40%;
+        --primary-600: 174 88% 32%;
+        --primary-700: 175 88% 27%;
+        --primary-800: 175 82% 22%;
+        --primary-900: 176 74% 18%;
+        --primary-950: 175 82% 10%;
+      }
+      .theme-amber {
+        --primary: 38 92% 51%;
+        --primary-50: 42 100% 96%;
+        --primary-100: 41 97% 91%;
+        --primary-200: 40 96% 82%;
+        --primary-300: 39 95% 70%;
+        --primary-400: 38 93% 59%;
+        --primary-500: 38 92% 51%;
+        --primary-600: 35 94% 45%;
+        --primary-700: 31 94% 38%;
+        --primary-800: 28 89% 32%;
+        --primary-900: 27 84% 27%;
+        --primary-950: 26 84% 19%;
       }
     </style>
      <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -82,7 +244,8 @@
 </script>
 <link rel="stylesheet" href="/index.css">
 </head>
-  <body class="bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+  <body class="transition-colors duration-300">
+    <div id="vanta-bg"></div>
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
   </body>

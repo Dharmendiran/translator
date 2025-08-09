@@ -7,24 +7,125 @@ if (!process.env.API_KEY) {
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
-const getErrorResult = (error: unknown): TranslationResult => {
-    let message = "An unknown error occurred during translation.";
-    if (error instanceof Error) {
-        message = `Error: ${error.message}`;
-    }
-    return { translation: message, latinScript: '' };
+// --- START: NEW TTS SERVICE ---
+// Map of BCP-47 language codes to StreamElements voice names.
+export const languageToVoiceMap: { [key: string]: string } = {
+  'ar-SA': 'Zeina',       // Arabic
+  'zh-CN': 'Zhiyu',       // Chinese (Mandarin)
+  'da-DK': 'Naja',        // Danish
+  'nl-NL': 'Lotte',       // Dutch
+  'en-US': 'Salli',       // English, US
+  'en-AU': 'Nicole',      // English, Australian
+  'en-GB': 'Brian',       // English, UK
+  'en-IN': 'Raveena',     // English, Indian
+  'fr-FR': 'Celine',      // French
+  'de-DE': 'Hans',        // German
+  'hi-IN': 'Aditi',       // Hindi
+  'is-IS': 'Karl',        // Icelandic
+  'it-IT': 'Carla',       // Italian
+  'ja-JP': 'Mizuki',      // Japanese
+  'ko-KR': 'Seoyeon',     // Korean
+  'nb-NO': 'Liv',         // Norwegian
+  'pl-PL': 'Ewa',         // Polish
+  'pt-BR': 'Vitoria',     // Portuguese, Brazilian
+  'pt-PT': 'Ines',        // Portuguese, European
+  'ro-RO': 'Carmen',      // Romanian
+  'ru-RU': 'Maxim',       // Russian
+  'es-ES': 'Conchita',    // Spanish, European
+  'es-US': 'Penelope',    // Spanish, US
+  'sv-SE': 'Astrid',      // Swedish
+  'tr-TR': 'Filiz',       // Turkish
+  'cy-GB': 'Gwyneth',     // Welsh
 };
 
-const fileToGenerativePart = async (file: File): Promise<Part> => {
-   const base64EncodedDataPromise = new Promise<string>((resolve) => {
+/**
+ * Checks if a given language code is supported for audio generation.
+ */
+export const isAudioSupportedForLang = (langCode: string): boolean => {
+  return langCode in languageToVoiceMap;
+};
+
+/**
+ * Generates audio from text using the StreamElements TTS API.
+ * @param text The text to synthesize.
+ * @param voice The voice name to use for synthesis.
+ * @returns A promise that resolves to an audio Blob.
+ */
+export const generateAudioFromText = async (text: string, voice: string): Promise<Blob> => {
+  if (!text || !voice) {
+    throw new Error("Text and voice must be provided.");
+  }
+  const url = `https://api.streamelements.com/kappa/v2/speech?voice=${voice}&text=${encodeURIComponent(text)}`;
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    console.error("TTS API Error:", errorBody);
+    throw new Error(`Failed to generate audio. Status: ${response.status}`);
+  }
+
+  return response.blob();
+};
+// --- END: NEW TTS SERVICE ---
+
+const blobToGenerativePart = async (blob: Blob): Promise<Part> => {
+   const base64EncodedDataPromise = new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-    reader.readAsDataURL(file);
+    reader.onerror = (error) => reject(error);
+    reader.readAsDataURL(blob);
   });
   return {
-    inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+    inlineData: { data: await base64EncodedDataPromise, mimeType: blob.type },
   };
 }
+
+const fileToGenerativePart = (file: File): Promise<Part> => {
+    return blobToGenerativePart(file);
+}
+
+
+export const transcribeAudioBlob = async (blob: Blob): Promise<string> => {
+  const model = 'gemini-2.5-flash';
+  const audioPart = await blobToGenerativePart(blob);
+  const prompt = "Transcribe this audio accurately. The audio may contain transliterated language like Hinglish or Tanglish. Return only the raw transcribed text, without any additional comments, formatting, or explanations.";
+
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: { parts: [audioPart, {text: prompt}] },
+    });
+    return response.text.trim();
+  } catch (error) {
+    console.error("Error transcribing audio blob:", error);
+    if (error instanceof Error) {
+        throw error;
+    }
+    throw new Error("An unknown error occurred while transcribing the live audio.");
+  }
+};
+
+
+export const transcribeAudio = async (file: File): Promise<string> => {
+  const model = 'gemini-2.5-flash';
+  const audioPart = await fileToGenerativePart(file);
+  const prompt = "Transcribe the speech from this audio file. Return only the raw transcribed text, without any additional comments, formatting, or explanations.";
+  
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: { parts: [audioPart, {text: prompt}] },
+    });
+    return response.text.trim();
+  } catch (error) {
+    console.error("Error transcribing audio:", error);
+    if (error instanceof Error) {
+        throw error;
+    }
+    throw new Error("An unknown error occurred while transcribing the audio file.");
+  }
+};
+
 
 export const extractTextFromImage = async (file: File): Promise<string> => {
   const model = 'gemini-2.5-flash';
@@ -43,35 +144,6 @@ export const extractTextFromImage = async (file: File): Promise<string> => {
         throw error;
     }
     throw new Error("An unknown error occurred while extracting text from the image.");
-  }
-};
-
-export const correctGrammar = async (text: string): Promise<string> => {
-  if (!text || text.trim() === '') {
-    return text;
-  }
-  
-  const model = 'gemini-2.5-flash';
-  const prompt = `You are an expert linguist. Your task is to correct any grammatical errors, spelling mistakes, and typos in the following text, including adding appropriate punctuation (like commas and question marks) to make the sentence complete. Preserve the original language and meaning. Only return the corrected text. If the text is already perfect, return it unchanged. Do not add any commentary, notes, or explanations. Text to correct:\n\n"${text}"`;
-
-  try {
-    const response = await ai.models.generateContent({
-      model,
-      contents: { parts: [{ text: prompt }] },
-    });
-    
-    const correctedText = response.text.trim();
-
-    // Sometimes the model might still wrap the output in quotes, so we remove them.
-    if (correctedText.startsWith('"') && correctedText.endsWith('"')) {
-      return correctedText.substring(1, correctedText.length - 1);
-    }
-    
-    return correctedText;
-  } catch (error) {
-    console.error("Error correcting grammar:", error);
-    // If correction fails, return the original text to not block translation.
-    return text;
   }
 };
 
@@ -131,63 +203,71 @@ Provide the response in the specified JSON format. Be very precise in your analy
 };
 
 
-export const getTranslation = async (
+export const getTranslationStream = async (
   sourceText: string,
   sourceLang: Language,
-  targetLang: Language
-): Promise<TranslationResult> => {
-
-  if (!sourceText) {
-    return { translation: '', latinScript: '' };
-  }
+  targetLang: Language,
+  onChunk: (chunk: string) => void
+): Promise<string> => {
+  if (!sourceText) return '';
 
   const model = 'gemini-2.5-flash';
+  const fromLanguage = sourceLang.code === 'auto' ? 'the detected language' : sourceLang.name;
   
-  const config = {
-    responseMimeType: "application/json",
-    responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-            translation: {
-                type: Type.STRING,
-                description: 'The translated text.'
-            },
-            latinScript: {
-                type: Type.STRING,
-                description: `A phonetic transliteration of the translated text in the Latin alphabet. It should only contain letters, numbers, and basic punctuation, with no special characters or diacritics.`
-            }
-        },
-        required: ["translation", "latinScript"]
-    }
-  };
+  const systemInstruction = `You are an expert multilingual translator. Your task is to translate the user's text accurately into the specified target language.
+- The user input might be grammatically incorrect or from a flawed speech-to-text system. You should infer the correct meaning and translate that.
+- Preserve the original intent and any mixed-language nature (like "Hinglish").
+- Your output MUST ONLY be the translated text. Do not include any extra commentary, explanations, or labels.`;
 
-  let prompt: string;
-  const parts: Part[] = [];
-
-  if (sourceLang.code === 'auto') {
-    prompt = `Detect the language of the following text. Then, translate it to ${targetLang.name}. Also, provide a transliteration of the *translated* text in the Latin script. Text: "${sourceText}"`;
-  } else {
-    prompt = `Translate the following text from ${sourceLang.name} to ${targetLang.name}. Also, provide a transliteration of the *translated* text in the Latin script. Text: "${sourceText}"`;
-  }
-  parts.push({text: prompt});
+  const prompt = `Translate the following text from ${fromLanguage} to ${targetLang.name}. Text: "${sourceText}"`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: model,
-      contents: { parts: parts },
-      config
+    const responseStream = await ai.models.generateContentStream({
+      model,
+      contents: { parts: [{ text: prompt }] },
+      config: {
+          systemInstruction,
+      }
     });
-    
-    const jsonText = response.text.trim();
-    const result = JSON.parse(jsonText);
-    
-    return {
-        translation: result.translation || '',
-        latinScript: result.latinScript || ''
-    };
 
+    let fullTranslation = '';
+    for await (const chunk of responseStream) {
+      const chunkText = chunk.text;
+      if (chunkText) {
+        onChunk(chunkText);
+        fullTranslation += chunkText;
+      }
+    }
+    return fullTranslation;
   } catch (error) {
-    console.error("Error translating:", error);
-    return getErrorResult(error);
+    console.error("Error during streaming translation:", error);
+    const message = error instanceof Error ? `Error: ${error.message}` : "An unknown error occurred during translation.";
+    onChunk(message);
+    throw new Error(message);
   }
+};
+
+export const getLatinScript = async (
+    translatedText: string,
+    targetLangName: string
+): Promise<string> => {
+    if (!translatedText) return '';
+
+    const model = 'gemini-2.5-flash';
+    const prompt = `The following text is in ${targetLangName}. Provide a phonetic, plain-ASCII transliteration of this text in the Latin alphabet. The transliteration should only contain letters, numbers, and basic punctuation, with no special characters or diacritics.
+
+Return ONLY the transliterated text, without any additional comments, formatting, or explanations.
+
+Text: "${translatedText}"`;
+
+    try {
+        const response = await ai.models.generateContent({
+            model,
+            contents: { parts: [{ text: prompt }] }
+        });
+        return response.text.trim();
+    } catch (error) {
+        console.error("Error getting Latin script:", error);
+        return ''; // Return empty string on error, as it's a secondary feature.
+    }
 };

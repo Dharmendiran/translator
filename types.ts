@@ -23,3 +23,12 @@ export interface LanguageDetectionResult {
   isTransliterated: boolean;
   colloquialName: string | null;
 }
+
+export interface ThemeOption {
+  name: string;
+  className: string;
+  vanta: {
+    light: { color1: number; color2: number };
+    dark: { color1: number; color2: number };
+  };
+}

@@ -8,9 +8,10 @@ interface HistoryPanelProps {
   onDelete: (id: string) => void;
   onClearAll: () => void;
   onReuse: (item: HistoryItem) => void;
+  onExport: () => void;
 }
 
-const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, onDelete, onClearAll, onReuse }) => {
+const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, onDelete, onClearAll, onReuse, onExport }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [copiedInfo, setCopiedInfo] = useState<{ id: string; type: 'translation' | 'latin' } | null>(null);
 
@@ -29,16 +30,16 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, o
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto mt-6">
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-lg">
+    <div className="w-full max-w-3xl mx-auto mt-6">
+      <div className="bg-white/50 dark:bg-slate-850/50 rounded-xl shadow-lg backdrop-blur-lg border border-white/30 dark:border-slate-800/50">
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="w-full flex justify-between items-center p-4 text-left focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 rounded-lg"
+          className="w-full flex justify-between items-center p-4 text-left focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950 rounded-lg"
           aria-expanded={isOpen}
           aria-controls="history-content"
         >
           <div className="flex items-center gap-3">
-            <Icon name="history" className="w-6 h-6 text-pink-500" />
+            <Icon name="history" className="w-6 h-6 text-primary-500" />
             <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">
               Translation History
             </h2>
@@ -50,8 +51,15 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, o
         </button>
 
         {isOpen && (
-          <div id="history-content" className="border-t border-slate-200 dark:border-slate-800">
-            <div className="p-4 flex justify-end border-b border-slate-200 dark:border-slate-800">
+          <div id="history-content" className="border-t border-slate-200/80 dark:border-slate-800/80">
+            <div className="p-4 flex justify-end gap-4 border-b border-slate-200/80 dark:border-slate-800/80">
+              <button
+                onClick={onExport}
+                className="flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-500 font-medium transition-colors"
+              >
+                <Icon name="download" className="w-4 h-4" />
+                <span>Export CSV</span>
+              </button>
               <button
                 onClick={onClearAll}
                 className="flex items-center gap-2 text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-500 font-medium transition-colors"
@@ -60,9 +68,9 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, o
                 <span>Clear All History</span>
               </button>
             </div>
-            <ul className="max-h-96 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800">
+            <ul className="max-h-96 overflow-y-auto divide-y divide-slate-200/80 dark:divide-slate-800/80">
               {history.map(item => (
-                <li key={item.id} className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 group">
+                <li key={item.id} className="p-4 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 group">
                   <div className="flex justify-between items-start">
                     <div className='flex-1 overflow-hidden pr-2'>
                       <div className="text-xs text-slate-500 dark:text-slate-400 mb-2">

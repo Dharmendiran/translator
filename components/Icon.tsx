@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface IconProps {
-  name: 'swap' | 'copy' | 'clear' | 'translate' | 'spinner' | 'chevron-down' | 'microphone' | 'camera' | 'volume-up' | 'stop-circle' | 'upload' | 'sun' | 'moon' | 'download' | 'history' | 'trash';
+  name: 'swap' | 'copy' | 'clear' | 'translate' | 'spinner' | 'chevron-down' | 'microphone' | 'camera' | 'volume-up' | 'stop-circle' | 'upload' | 'sun' | 'moon' | 'download' | 'history' | 'trash' | 'palette' | 'heart';
   className?: string;
 }
 
@@ -92,6 +92,16 @@ const Icon: React.FC<IconProps> = ({ name, className = 'w-6 h-6' }) => {
     trash: (
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
         <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+      </svg>
+    ),
+    palette: (
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M6.75 21A3.75 3.75 0 0 1 3 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 0 0 3.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.39-.39 1.024-.39 1.414 0l3.439 3.44c.39.39.39 1.023 0 1.413l-2.879 2.88m0 0-2.88 2.88m-8.623-8.622a3.75 3.75 0 0 0 0 5.304L9.375 12" />
+      </svg>
+    ),
+    heart: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
       </svg>
     )
   };
