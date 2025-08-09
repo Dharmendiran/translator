@@ -24,6 +24,12 @@ export interface LanguageDetectionResult {
   colloquialName: string | null;
 }
 
+export interface AnimationOption {
+  name: string;
+  // 'NONE' is a special case for no animation
+  constructorName: 'NONE' | 'CELLS' | 'WAVES' | 'NET' | 'HALO' | 'RINGS' | 'FOG';
+}
+
 export interface ThemeOption {
   name: string;
   className: string;

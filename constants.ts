@@ -1,4 +1,4 @@
-import { Language, ThemeOption } from './types';
+import { Language, ThemeOption, AnimationOption } from './types';
 
 export const AUTO_LANGUAGE: Language = { code: 'auto', name: 'Auto-detect' };
 
@@ -108,6 +108,15 @@ export const SUPPORTED_LANGUAGES: Language[] = [
   { "code": "zu-ZA", "name": "Zulu" }
 ];
 
+export const ANIMATION_OPTIONS: AnimationOption[] = [
+    { name: 'No Animation', constructorName: 'NONE' },
+    { name: 'Cells', constructorName: 'CELLS' },
+    { name: 'Waves', constructorName: 'WAVES' },
+    { name: 'Net', constructorName: 'NET' },
+    { name: 'Halo', constructorName: 'HALO' },
+    { name: 'Rings', constructorName: 'RINGS' },
+    { name: 'Fog', constructorName: 'FOG' },
+];
 
 export const INPUT_CHAR_LIMIT = 5000;
 

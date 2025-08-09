@@ -68,6 +68,15 @@ export const generateAudioFromText = async (text: string, voice: string): Promis
 };
 // --- END: NEW TTS SERVICE ---
 
+
+const getErrorResult = (error: unknown): TranslationResult => {
+    let message = "An unknown error occurred during translation.";
+    if (error instanceof Error) {
+        message = `Error: ${error.message}`;
+    }
+    return { translation: message, latinScript: '' };
+};
+
 const blobToGenerativePart = async (blob: Blob): Promise<Part> => {
    const base64EncodedDataPromise = new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -203,71 +212,75 @@ Provide the response in the specified JSON format. Be very precise in your analy
 };
 
 
-export const getTranslationStream = async (
+export const getTranslation = async (
   sourceText: string,
   sourceLang: Language,
-  targetLang: Language,
-  onChunk: (chunk: string) => void
-): Promise<string> => {
-  if (!sourceText) return '';
+  targetLang: Language
+): Promise<TranslationResult> => {
+
+  if (!sourceText) {
+    return { translation: '', latinScript: '' };
+  }
 
   const model = 'gemini-2.5-flash';
-  const fromLanguage = sourceLang.code === 'auto' ? 'the detected language' : sourceLang.name;
   
-  const systemInstruction = `You are an expert multilingual translator. Your task is to translate the user's text accurately into the specified target language.
-- The user input might be grammatically incorrect or from a flawed speech-to-text system. You should infer the correct meaning and translate that.
-- Preserve the original intent and any mixed-language nature (like "Hinglish").
-- Your output MUST ONLY be the translated text. Do not include any extra commentary, explanations, or labels.`;
+  const systemInstruction = `You are an expert multilingual translator and language assistant. Your task is to process user input, which may be grammatically incorrect or from a flawed speech-to-text system, and provide a high-quality translation.
 
-  const prompt = `Translate the following text from ${fromLanguage} to ${targetLang.name}. Text: "${sourceText}"`;
+You must perform the following steps in order:
+1.  **Correct the Input**: First, analyze the user's input text for any grammatical errors, spelling mistakes, or awkward phrasing. Correct it to be a clean, coherent sentence. It is crucial to preserve the original intent and any mixed-language nature (like "Hinglish" or "Tanglish").
+2.  **Translate**: Translate the *corrected* text accurately into the specified target language.
+3.  **Transliterate**: Provide a phonetic, plain-ASCII transliteration of the *translated* text in the Latin alphabet.
+
+Your final output MUST be a JSON object with two keys:
+- \`translation\`: The final, accurate translation in the target language's native script.
+- \`latinScript\`: The Latin script transliteration of the translation.
+
+Example: If the input is "mai ghar ja rha hu" (from Hinglish), and the target language is Spanish, the process would be:
+- Corrected Input: "Main ghar ja raha hoon."
+- Translated (Spanish): "Me voy a casa."
+- Transliterated (Latin): "Me voy a casa."
+- Final JSON Output: { "translation": "Me voy a casa.", "latinScript": "Me voy a casa." }
+`;
+  
+  const config = {
+    responseMimeType: "application/json",
+    responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+            translation: {
+                type: Type.STRING,
+                description: 'The translated text.'
+            },
+            latinScript: {
+                type: Type.STRING,
+                description: `A phonetic transliteration of the translated text in the Latin alphabet. It should only contain letters, numbers, and basic punctuation, with no special characters or diacritics.`
+            }
+        },
+        required: ["translation", "latinScript"]
+    },
+    systemInstruction,
+  };
+
+  const fromLanguage = sourceLang.code === 'auto' ? 'the detected language' : sourceLang.name;
+  const prompt = `Please process the following text. The source language is ${fromLanguage} and the target language is ${targetLang.name}. Text: "${sourceText}"`;
 
   try {
-    const responseStream = await ai.models.generateContentStream({
-      model,
+    const response = await ai.models.generateContent({
+      model: model,
       contents: { parts: [{ text: prompt }] },
-      config: {
-          systemInstruction,
-      }
+      config
     });
+    
+    const jsonText = response.text.trim();
+    const result = JSON.parse(jsonText);
+    
+    return {
+        translation: result.translation || '',
+        latinScript: result.latinScript || ''
+    };
 
-    let fullTranslation = '';
-    for await (const chunk of responseStream) {
-      const chunkText = chunk.text;
-      if (chunkText) {
-        onChunk(chunkText);
-        fullTranslation += chunkText;
-      }
-    }
-    return fullTranslation;
   } catch (error) {
-    console.error("Error during streaming translation:", error);
-    const message = error instanceof Error ? `Error: ${error.message}` : "An unknown error occurred during translation.";
-    onChunk(message);
-    throw new Error(message);
+    console.error("Error translating:", error);
+    return getErrorResult(error);
   }
-};
-
-export const getLatinScript = async (
-    translatedText: string,
-    targetLangName: string
-): Promise<string> => {
-    if (!translatedText) return '';
-
-    const model = 'gemini-2.5-flash';
-    const prompt = `The following text is in ${targetLangName}. Provide a phonetic, plain-ASCII transliteration of this text in the Latin alphabet. The transliteration should only contain letters, numbers, and basic punctuation, with no special characters or diacritics.
-
-Return ONLY the transliterated text, without any additional comments, formatting, or explanations.
-
-Text: "${translatedText}"`;
-
-    try {
-        const response = await ai.models.generateContent({
-            model,
-            contents: { parts: [{ text: prompt }] }
-        });
-        return response.text.trim();
-    } catch (error) {
-        console.error("Error getting Latin script:", error);
-        return ''; // Return empty string on error, as it's a secondary feature.
-    }
 };

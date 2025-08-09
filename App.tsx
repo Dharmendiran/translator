@@ -1,11 +1,8 @@
-
-
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { Language, TranslationResult, HistoryItem, ThemeOption } from './types';
+import { Language, TranslationResult, HistoryItem, ThemeOption, AnimationOption } from './types';
 import { AUTO_LANGUAGE, SUPPORTED_LANGUAGES, INPUT_CHAR_LIMIT, THEMES } from './constants';
 import { 
-    getTranslationStream,
-    getLatinScript,
+    getTranslation, 
     detectLanguage, 
     extractTextFromImage, 
     transcribeAudio, 
@@ -21,6 +18,7 @@ import { useSpeechToText } from './hooks/useSpeechToText';
 import OutputSkeleton from './components/OutputSkeleton';
 import ToggleSwitch from './components/ToggleSwitch';
 import ThemeSelector from './components/ThemeSelector';
+import AnimationSelector from './components/AnimationSelector';
 
 declare global {
     interface Window {
@@ -32,10 +30,10 @@ declare global {
 type Tab = 'text' | 'audio' | 'camera';
 type Theme = 'light' | 'dark';
 type MicPermission = 'prompt' | 'granted' | 'denied';
-type LoadingState = 'idle' | 'extracting' | 'translating' | 'transliterating';
 
 const HISTORY_STORAGE_KEY = 'translationHistory';
 const THEME_STORAGE_KEY = 'translatorTheme';
+const ANIMATION_STORAGE_KEY = 'translatorAnimation';
 const HISTORY_LIMIT = 50;
 
 
@@ -158,7 +156,8 @@ const App: React.FC = () => {
     const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null);
     const [sourceLang, setSourceLang] = useState<string>(AUTO_LANGUAGE.code);
     const [targetLang, setTargetLang] = useState<string>('te-IN');
-    const [loadingState, setLoadingState] = useState<LoadingState>('idle');
+    const [isExtracting, setIsExtracting] = useState<boolean>(false);
+    const [isTranslating, setIsTranslating] = useState<boolean>(false);
     const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
     const [transcriptionError, setTranscriptionError] = useState<string | null>(null);
     const [isDetectingLang, setIsDetectingLang] = useState<boolean>(false);
@@ -178,6 +177,13 @@ const App: React.FC = () => {
         }
         return 'theme-fuchsia';
     });
+    const [currentAnimation, setCurrentAnimation] = useState<AnimationOption['constructorName']>(() => {
+        if (typeof window !== 'undefined') {
+            return (localStorage.getItem(ANIMATION_STORAGE_KEY) as AnimationOption['constructorName']) || 'CELLS';
+        }
+        return 'CELLS';
+    });
+
     const [micPermission, setMicPermission] = useState<MicPermission>('prompt');
     
     // New state for audio generation
@@ -217,6 +223,10 @@ const App: React.FC = () => {
     const { isListening, startListening, stopListening, error: speechError, hasRecognitionSupport } = useSpeechToText({ onRecordingComplete: handleRecordingComplete });
 
     useEffect(() => {
+        localStorage.setItem(ANIMATION_STORAGE_KEY, currentAnimation);
+    }, [currentAnimation]);
+
+    useEffect(() => {
         const root = window.document.documentElement;
 
         // 1. Handle light/dark mode
@@ -229,88 +239,108 @@ const App: React.FC = () => {
         root.classList.add(colorTheme);
         localStorage.setItem(THEME_STORAGE_KEY, colorTheme);
         
-        // 3. Update Vanta.js or static background
-        const activeTheme = THEMES.find(t => t.className === colorTheme) || THEMES[0];
-        const vantaColors = theme === 'dark' ? activeTheme.vanta.dark : activeTheme.vanta.light;
+        // 3. Update background
+        const vantaBgEl = document.getElementById('vanta-bg');
 
-        const applyStaticFallback = () => {
-            document.body.classList.remove('static-bg-light', 'static-bg-dark');
-            document.body.classList.add(theme === 'dark' ? 'static-bg-dark' : 'static-bg-light');
+        const destroyVanta = () => {
             if (vantaEffect.current) {
                 try {
                     vantaEffect.current.destroy();
                     vantaEffect.current = null;
                 } catch (e) {
-                    console.error("Vanta.js cleanup failed during fallback:", e);
+                    console.error("Vanta.js cleanup failed:", e);
                 }
             }
         };
-        
-        const checkWebGL = () => {
-            try {
-                const canvas = document.createElement('canvas');
-                return !!(window.WebGLRenderingContext && (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
-            } catch (e) {
-                return false;
+
+        const applyStaticFallback = () => {
+            destroyVanta();
+            document.body.classList.add(theme === 'dark' ? 'static-bg-dark' : 'static-bg-light');
+        };
+
+        const getVantaOptions = (
+            animationName: AnimationOption['constructorName'], 
+            mode: 'light' | 'dark', 
+            themeClassName: string
+        ) => {
+            const activeTheme = THEMES.find(t => t.className === themeClassName) || THEMES[0];
+            const colors = mode === 'dark' ? activeTheme.vanta.dark : activeTheme.vanta.light;
+            
+            const common = {
+                mouseControls: true,
+                touchControls: true,
+                gyroControls: false,
+                minHeight: 200.00,
+                minWidth: 200.00,
+                scale: 1.00,
+                scaleMobile: 1.00,
+            };
+
+            const darkBgColor = 0x171e2e;
+            const lightBgColor = 0xf8fafc;
+
+            switch (animationName) {
+                case 'CELLS':
+                    return { ...common, color1: colors.color1, color2: colors.color2, size: 5.00 };
+                case 'WAVES':
+                    return { ...common, color: colors.color1, shininess: 30, waveHeight: 15, waveSpeed: 0.75, zoom: 0.9 };
+                case 'NET':
+                    return { ...common, color: colors.color1, backgroundColor: colors.color2, maxDistance: 22.00, spacing: 18.00 };
+                case 'HALO':
+                    return { ...common, baseColor: colors.color1, backgroundColor: colors.color2, amplitudeFactor: 0.7, size: 1.2 };
+                case 'RINGS':
+                    return { ...common, color: colors.color1, backgroundColor: colors.color2 };
+                case 'FOG':
+                    return { ...common, highlightColor: colors.color1, midtoneColor: colors.color2, lowlightColor: colors.color2, baseColor: mode === 'dark' ? darkBgColor : lightBgColor, blurFactor: 0.6, speed: 1.5, zoom: 0.8 };
+                default:
+                    return { ...common, color1: colors.color1, color2: colors.color2 };
             }
         };
 
-        const canUseVanta = checkWebGL() && window.VANTA && window.THREE;
+        // Clear all possible background classes
+        document.body.classList.remove('static-bg-light', 'static-bg-dark', 'solid-bg-light', 'solid-bg-dark');
 
-        if (canUseVanta) {
-            document.body.classList.remove('static-bg-light', 'static-bg-dark');
-            
-            if (vantaEffect.current) {
+        if (currentAnimation === 'NONE') {
+            destroyVanta();
+            if (vantaBgEl) vantaBgEl.style.display = 'none';
+            document.body.classList.add(theme === 'dark' ? 'solid-bg-dark' : 'solid-bg-light');
+        } else {
+            if (vantaBgEl) vantaBgEl.style.display = 'block';
+
+            const checkWebGL = () => {
                 try {
-                    vantaEffect.current.setOptions({
-                        color1: vantaColors.color1,
-                        color2: vantaColors.color2,
-                    });
+                    const canvas = document.createElement('canvas');
+                    return !!(window.WebGLRenderingContext && (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
+                } catch (e) { return false; }
+            };
+            
+            const vantaConstructor = window.VANTA ? window.VANTA[currentAnimation] : null;
+            const canUseVanta = checkWebGL() && vantaConstructor && window.THREE;
+
+            if (canUseVanta) {
+                destroyVanta();
+                try {
+                    const options = getVantaOptions(currentAnimation, theme, colorTheme);
+                    vantaEffect.current = vantaConstructor({ el: "#vanta-bg", ...options });
                 } catch (e) {
-                    console.error("Vanta.js setOptions failed:", e);
+                    console.error(`Vanta.js [${currentAnimation}] initialization failed:`, e);
+                    vantaEffect.current = null;
                     applyStaticFallback();
                 }
             } else {
-                try {
-                    vantaEffect.current = window.VANTA.CELLS({
-                        el: "#vanta-bg",
-                        mouseControls: true,
-                        touchControls: true,
-                        gyroControls: false,
-                        minHeight: 200.00,
-                        minWidth: 200.00,
-                        scale: 1.00,
-                        scaleMobile: 1.00,
-                        color1: vantaColors.color1,
-                        color2: vantaColors.color2,
-                        size: 5.00
-                    });
-                } catch (e) {
-                    console.error("Vanta.js initialization failed:", e);
-                    vantaEffect.current = null; // Ensure it's null if init fails
-                    applyStaticFallback();
+                if (!checkWebGL()) {
+                    console.warn("WebGL is not supported. Using static background.");
+                } else if (!vantaConstructor || !window.THREE) {
+                    console.warn(`Vanta.js [${currentAnimation}] script not loaded. Using static background.`);
                 }
+                applyStaticFallback();
             }
-        } else {
-            if (!checkWebGL()) {
-                console.warn("WebGL is not supported. Using static background.");
-            } else if (!window.VANTA || !window.THREE) {
-                console.warn("Vanta.js scripts not loaded. Using static background.");
-            }
-            applyStaticFallback();
         }
 
         return () => {
-            if (vantaEffect.current) {
-                try {
-                    vantaEffect.current.destroy();
-                    vantaEffect.current = null;
-                } catch (e) {
-                     console.error("Vanta.js cleanup failed on unmount:", e);
-                }
-            }
+            destroyVanta();
         };
-    }, [theme, colorTheme]);
+    }, [theme, colorTheme, currentAnimation]);
     
     useEffect(() => {
         try {
@@ -400,6 +430,8 @@ const App: React.FC = () => {
         };
     }, [inputText, sourceLang]);
 
+    const isLoading = isExtracting || isTranslating || isTranscribing;
+
     const clearAudio = useCallback(() => {
       if (audioUrl) {
         URL.revokeObjectURL(audioUrl);
@@ -413,84 +445,50 @@ const App: React.FC = () => {
     }, [audioUrl]);
 
     const handleTranslate = useCallback(async () => {
-        if (loadingState !== 'idle') return;
-    
+        if (isLoading) return;
+
         setTranslationResult(null);
         clearAudio();
         let textToProcess = inputText;
-    
+        
         try {
-            if (activeTab === 'camera' && imageFile && !textToProcess.trim()) {
-                setLoadingState('extracting');
+            if (imageFile && !textToProcess.trim()) {
+                setIsExtracting(true);
                 const extractedText = await extractTextFromImage(imageFile);
                 setInputText(extractedText);
                 textToProcess = extractedText;
+                setIsExtracting(false);
             }
-    
-            if (!textToProcess.trim()) {
-                setLoadingState('idle');
-                return;
-            }
-    
-            setLoadingState('translating');
             
+            if (!textToProcess.trim()) return;
+
+            setIsTranslating(true);
             const sourceLanguage = [AUTO_LANGUAGE, ...SUPPORTED_LANGUAGES].find(l => l.code === sourceLang) || AUTO_LANGUAGE;
             const targetLanguage = SUPPORTED_LANGUAGES.find(l => l.code === targetLang)!;
-            
-            let isFirstChunk = true;
-            const fullTranslation = await getTranslationStream(
-                textToProcess,
-                sourceLanguage,
-                targetLanguage,
-                (chunk) => {
-                    if (isFirstChunk) {
-                        setTranslationResult({ translation: chunk, latinScript: '' });
-                        isFirstChunk = false;
-                    } else {
-                        setTranslationResult(prev => ({
-                            translation: (prev?.translation || '') + chunk,
-                            latinScript: ''
-                        }));
-                    }
-                }
-            );
-            
-            if (!fullTranslation.trim()) {
-                 setLoadingState('idle');
-                 return;
+            const result = await getTranslation(textToProcess, sourceLanguage, targetLanguage);
+            setTranslationResult(result);
+            setIsTranslating(false);
+
+            if (result && !result.translation.startsWith('Error:')) {
+                const newHistoryItem: HistoryItem = {
+                    id: new Date().toISOString() + Math.random(),
+                    sourceLang: sourceLang,
+                    targetLang: targetLang,
+                    inputText: textToProcess,
+                    result: result,
+                    timestamp: Date.now()
+                };
+                setHistory(prev => [newHistoryItem, ...prev].slice(0, HISTORY_LIMIT));
             }
-    
-            setLoadingState('transliterating');
-            const latinScript = await getLatinScript(fullTranslation, targetLanguage.name);
-            
-            const finalResult: TranslationResult = {
-                translation: fullTranslation,
-                latinScript: latinScript
-            };
-            setTranslationResult(finalResult);
-    
-            const newHistoryItem: HistoryItem = {
-                id: new Date().toISOString() + Math.random(),
-                sourceLang: sourceLang,
-                targetLang: targetLang,
-                inputText: textToProcess,
-                result: finalResult,
-                timestamp: Date.now()
-            };
-            setHistory(prev => [newHistoryItem, ...prev].slice(0, HISTORY_LIMIT));
-            
-            setLoadingState('idle');
-    
+
         } catch (error) {
             console.error("An error occurred during the translation process:", error);
-            const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-            setTranslationResult(prev => ({
-                translation: prev?.translation?.startsWith('Error:') ? prev.translation : `Error: ${errorMessage}`,
-                latinScript: 'Translation failed.'
-            }));
-            setLoadingState('idle');
+            const errorMessage = error instanceof Error ? `Error: ${error.message}` : "An unexpected error occurred.";
+            setTranslationResult({ translation: errorMessage, latinScript: '' });
+            setIsExtracting(false);
+            setIsTranslating(false);
         }
-    }, [inputText, imageFile, sourceLang, targetLang, loadingState, activeTab, setHistory, clearAudio]);
+    }, [inputText, imageFile, sourceLang, targetLang, isLoading, setHistory, clearAudio]);
 
     const handleSwapLanguages = () => {
         if (sourceLang === 'auto') return;
@@ -699,39 +697,40 @@ const App: React.FC = () => {
     const TabButton: React.FC<{tab: Tab, label: string, icon: 'translate' | 'microphone' | 'camera'}> = ({tab, label, icon}) => (
         <button 
             onClick={() => setActiveTab(tab)} 
-            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-950 focus:ring-primary-500 rounded-t-lg ${activeTab === tab ? 'text-primary-600 dark:text-primary-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
+            className={`flex-1 flex items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-950 focus:ring-primary-500 rounded-t-lg ${activeTab === tab ? 'text-primary-600 dark:text-primary-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
         >
             <Icon name={icon} className="w-5 h-5"/>
-            <span>{label}</span>
+            <span className="hidden sm:inline">{label}</span>
         </button>
     )
     
-    const isLoading = loadingState !== 'idle' || isTranscribing;
     const canTranslate = (inputText.trim().length > 0 || imageFile) && !isLoading;
     const isMicBlocked = micPermission === 'denied';
 
     const getButtonText = () => {
-        if (isTranscribing) return 'Transcribing...';
-        switch (loadingState) {
-            case 'extracting': return 'Extracting Text...';
-            case 'translating': return 'Translating...';
-            case 'transliterating': return 'Finalizing...';
-            case 'idle':
-                if (activeTab === 'camera' && imageFile) return 'Translate Image';
-                return 'Translate';
-            default: return 'Translate';
-        }
+      if (isTranscribing) return 'Transcribing...';
+      if (isExtracting) return 'Extracting...';
+      if (isTranslating) return 'Translating...';
+      if (activeTab === 'camera' && imageFile) return 'Translate Image';
+      return 'Translate';
     }
     
     return (
         <div className="min-h-screen text-slate-800 dark:text-slate-200 p-2 sm:p-4 lg:p-6 flex flex-col items-center font-sans">
-            <header className="text-center mb-8 w-full max-w-3xl mx-auto relative">
-                <h1 className="text-4xl sm:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary-500 to-pink-500 dark:from-primary-400 dark:to-pink-400 pb-2">
-                    AI Translator
-                </h1>
-                <p className="text-slate-600 dark:text-slate-400 mt-1">Translate Text, Voice, and Images with AI</p>
-                <div className="absolute top-0 right-0 flex items-center gap-2">
+            <header className="w-full max-w-3xl mx-auto mb-6 sm:mb-8 flex flex-col items-center gap-4">
+                <div className="text-center">
+                    <h1 className="text-4xl sm:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary-500 to-pink-500 dark:from-primary-400 dark:to-pink-400 pb-1 sm:pb-2">
+                        AI Translator
+                    </h1>
+                    <p className="text-slate-600 dark:text-slate-400 mt-1 text-sm sm:text-base">Translate Text, Voice, and Images with AI</p>
+                </div>
+                <div className="flex items-center gap-2">
                      <ThemeSelector currentTheme={colorTheme} onChangeTheme={setColorTheme} currentMode={theme} />
+                    <AnimationSelector
+                        currentAnimation={currentAnimation}
+                        onChangeAnimation={setCurrentAnimation}
+                        isAnimated={currentAnimation !== 'NONE'}
+                    />
                     <button 
                         onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} 
                         className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-slate-950 focus:ring-primary-500"
@@ -744,9 +743,9 @@ const App: React.FC = () => {
 
             <main className="w-full max-w-3xl mx-auto">
                 <div className="bg-white/50 dark:bg-slate-850/50 rounded-xl shadow-2xl backdrop-blur-lg border border-white/30 dark:border-slate-800/50">
-                    <div className="p-6">
-                        <div className="grid grid-cols-5 gap-4 items-center mb-4">
-                            <div className="col-span-2">
+                    <div className="p-4 sm:p-6">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4 mb-4">
+                            <div className="flex-1">
                                 <LanguageSelector
                                     id="source-lang"
                                     value={sourceLang}
@@ -756,7 +755,7 @@ const App: React.FC = () => {
                                     overrideName={getSourceLangDisplayName()}
                                 />
                             </div>
-                            <div className="flex justify-center">
+                            <div className="flex-shrink-0 mx-auto sm:mx-0">
                                 <button
                                     onClick={handleSwapLanguages}
                                     disabled={sourceLang === 'auto'}
@@ -766,7 +765,7 @@ const App: React.FC = () => {
                                     <Icon name="swap" className="w-5 h-5"/>
                                 </button>
                             </div>
-                            <div className="col-span-2">
+                            <div className="flex-1">
                                 <LanguageSelector
                                     id="target-lang"
                                     value={targetLang}
@@ -783,7 +782,7 @@ const App: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white/20 dark:bg-slate-800/30 rounded-b-xl p-6 relative">
+                    <div className="bg-white/20 dark:bg-slate-800/30 rounded-b-xl p-4 sm:p-6 relative">
                         {activeTab === 'text' && (
                              <>
                                 <textarea
@@ -860,7 +859,7 @@ const App: React.FC = () => {
                          )}
                     </div>
                     
-                    <div className="px-6 pt-4 pb-6">
+                    <div className="px-4 sm:px-6 pt-4 pb-6">
                         <button
                             onClick={handleTranslate}
                             disabled={!canTranslate}
@@ -871,10 +870,10 @@ const App: React.FC = () => {
                         </button>
                     </div>
 
-                    <div className="px-6 pb-6">
+                    <div className="px-4 sm:px-6 pb-6">
                         <OutputArea 
                             result={translationResult} 
-                            isLoading={(loadingState !== 'idle' && !translationResult) || loadingState === 'extracting'} 
+                            isLoading={isLoading} 
                             targetLang={targetLang} 
                             onClear={handleClearOutput} 
                             onGenerateAudio={handleGenerateAudio}
@@ -903,7 +902,7 @@ const App: React.FC = () => {
                     aria-label="Dharma's Portfolio"
                 >
                     <span className="group-hover:text-primary-500 dark:group-hover:text-primary-400 transition-colors duration-200">
-                        © 2024 AI Translator. Developed by Dharma
+                        © 2025 AI Translator. Developed by Dharma
                     </span>
                     <Icon name="heart" className="w-5 h-5 ml-2 text-primary-500 dark:text-primary-400 group-hover:animate-pulse-heart" />
                 </a>

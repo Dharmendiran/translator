@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { HistoryItem } from '../types';
 import Icon from './Icon';
@@ -90,7 +91,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, o
                         </p>
                         <button
                             onClick={() => handleCopy(item.result.translation, item.id, 'translation')}
-                            className="relative p-1 rounded-full text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:bg-slate-200 dark:hover:bg-slate-700"
+                            className="relative p-1 rounded-full text-slate-500 dark:text-slate-400 opacity-100 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:bg-slate-200 dark:hover:bg-slate-700"
                             aria-label="Copy translation"
                             title="Copy translation"
                         >
@@ -108,7 +109,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, o
                             </p>
                             <button
                                 onClick={() => handleCopy(item.result.latinScript, item.id, 'latin')}
-                                className="relative p-1 rounded-full text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:bg-slate-200 dark:hover:bg-slate-700"
+                                className="relative p-1 rounded-full text-slate-500 dark:text-slate-400 opacity-100 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:bg-slate-200 dark:hover:bg-slate-700"
                                 aria-label="Copy latin script"
                                 title="Copy latin script"
                               >
@@ -120,7 +121,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, languageNameMap, o
                           </div>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 ml-2 opacity-0 group-hover:opacity-100 transition-opacity focus-within:opacity-100">
+                    <div className="flex items-center gap-2 ml-2 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity focus-within:opacity-100">
                        <button 
                         onClick={() => onReuse(item)}
                         className="p-1.5 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"

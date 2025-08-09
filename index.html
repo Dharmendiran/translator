@@ -60,6 +60,11 @@
     <!-- Vanta.js dependencies -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.cells.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.fog.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.waves.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.net.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.rings.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.halo.min.js"></script>
     <style>
       /* Fallback background for when Vanta.js is disabled or fails */
       .static-bg-light {
@@ -67,6 +72,14 @@
       }
       .static-bg-dark {
         background: linear-gradient(135deg, hsl(var(--primary-700)) 0%, hsl(var(--primary-950)) 100%);
+      }
+      
+      /* Solid background for when animation is off */
+      .solid-bg-light {
+        background-color: hsl(var(--primary-100));
+      }
+      .solid-bg-dark {
+        background-color: #334155; /* slate-700 - a lighter shade for dark mode */
       }
 
       /* Vanta background container */

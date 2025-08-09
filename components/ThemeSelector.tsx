@@ -49,7 +49,7 @@ const ThemeSelector: React.FC<ThemeSelectorProps> = ({ currentTheme, onChangeThe
       </button>
 
       {isOpen && (
-        <div className="absolute z-20 top-full right-0 mt-2 w-48 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-300/50 dark:border-slate-700/50 rounded-md shadow-lg">
+        <div className="absolute z-20 top-full right-0 mt-2 w-44 sm:w-48 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-300/50 dark:border-slate-700/50 rounded-md shadow-lg">
           <ul className="p-2">
             {THEMES.map(theme => (
               <li key={theme.className}>
